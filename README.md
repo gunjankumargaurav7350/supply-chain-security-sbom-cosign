@@ -6,7 +6,7 @@
 [![Artifact Signing](https://img.shields.io/badge/Cryptographic%20Signing-Sigstore%20Cosign-purple?style=for-the-badge&logo=sigstore)](https://sigstore.dev)
 [![Compliance Score](https://img.shields.io/badge/Defender%20Secure%20Score-Lifted%2065%25%20%E2%86%92%2085%25-success?style=for-the-badge)](https://learn.microsoft.com)
 
-Production implementation of modern **Software Supply Chain Security (SSDF / SLSA Level 3)** by **Gunjan Kumar Gaurav** (Senior Cloud & DevSecOps Consultant).
+Production implementation of modern **Software Supply Chain Security (SSDF / SLSA Level 3)** by **Gunjan Kumar Gaurav** (Cloud and DevOps Engineer).
 
 > 📈 **Measurable Business Impact:**  
 > By integrating automated **Syft SBOM generation** and **Cosign cryptographic artifact signing** into build pipelines, our cloud environment compliance score tracked through **Microsoft Defender for Cloud surged from 65% to 85% within two quarters**.
@@ -61,24 +61,52 @@ flowchart LR
 
 ---
 
-## 💻 Quickstart: Local Execution
+## Step-by-Step Execution Guide
 
-Generate an SBOM and sign an artifact locally:
+### Prerequisites
+- **Docker** (`24+`)
+- **Syft**, **Grype**, **Trivy**, and **Cosign** CLIs
+- **kubectl** (for applying Kyverno admission policies to AKS/Kubernetes)
 
-```bash
-chmod +x scripts/*.sh
-./scripts/generate-and-sign.sh my-app:v1.0.0
-```
-
-Verify signature integrity before deployment:
-
-```bash
-./scripts/verify-artifact.sh my-app:v1.0.0
-```
+### Execution Steps
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/gunjankumargaurav7350/supply-chain-security-sbom-cosign.git
+   cd supply-chain-security-sbom-cosign
+   ```
+2. **Build the hardened distroless container image**
+   ```bash
+   docker build -f docker/Dockerfile -t my-app:v1.0.0 .
+   ```
+3. **Verify shell script syntax**
+   ```bash
+   bash -n scripts/generate-and-sign.sh
+   bash -n scripts/verify-artifact.sh
+   ```
+4. **Generate SPDX SBOM & run Grype + Trivy vulnerability gates**
+   ```bash
+   chmod +x scripts/*.sh
+   ./scripts/generate-and-sign.sh my-app:v1.0.0
+   ```
+   Outputs `sbom-spdx.json` and scans the SBOM/image for `HIGH`/`CRITICAL` CVEs.
+5. **Sign and verify artifact signature with Cosign**
+   ```bash
+   cosign generate-key-pair
+   cosign sign --key cosign.key <registry>/my-app:v1.0.0
+   ./scripts/verify-artifact.sh <registry>/my-app:v1.0.0
+   ```
+6. **Enforce SBOM & signature admission policies on Kubernetes**
+   ```bash
+   kubectl apply -f policies/kyverno-verify-signature.yaml
+   kubectl apply -f policies/kyverno-require-sbom.yaml
+   ```
+7. **Run via CI/CD**
+   - **GitHub Actions:** [.github/workflows/supply-chain-security.yml](./.github/workflows/supply-chain-security.yml)
+   - **Azure DevOps:** [azure-pipelines.yml](./azure-pipelines.yml) & [azure-pipelines-supply-chain.yml](./azure-pipelines-supply-chain.yml)
 
 ---
 
 ## 👤 Author
 **Gunjan Kumar Gaurav**  
-*Senior Cloud & DevSecOps Consultant*  
+*Cloud and DevOps Engineer*  
 [LinkedIn Profile](https://linkedin.com/in/gunjan-gaurav) • [GitHub](https://github.com/gunjankumargaurav7350)
